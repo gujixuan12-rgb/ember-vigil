@@ -53,11 +53,34 @@
   const SAVE_KEY = 'ember-vigil-v1';
   let META = { coins: 0, shop: {}, chars: {}, best: {}, wins: {}, settings: { sound: true, numbers: true, shake: true },
     name: '', skin: {}, skins: {}, stat: { bosses: 0, earned: 0, runs: 0, endless: {} }, board: {} };
+  // 已下线的外观 → 同一角色的默认外观（2026-12-13 删掉彩蛋外观「小克」；解锁过的玩家存档和榜单照常能读、能上传）
+  const RETIRED_SKINS = { pyro_xiaoke: 'pyro' };
+  // 整理存档：任何一项坏掉（null、类型不对、负数）都退回默认值，不让玩家卡在菜单
+  function cleanMeta(o) {
+    const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const num = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0);
+    const nums = (v) => { const r = {}; if (obj(v)) for (const k in v) if (typeof v[k] === 'number' && isFinite(v[k]) && v[k] >= 0) r[k] = v[k]; return r; };
+    const m = obj(o) ? o : {}, set = obj(m.settings) ? m.settings : {}, st = obj(m.stat) ? m.stat : {};
+    const out = {
+      coins: Math.floor(num(m.coins)), shop: nums(m.shop), chars: nums(m.chars), best: nums(m.best), wins: nums(m.wins),
+      settings: { sound: set.sound !== false, numbers: set.numbers !== false, shake: set.shake !== false },
+      name: typeof m.name === 'string' ? m.name.slice(0, 12) : '',
+      skin: {}, skins: {}, stat: { bosses: num(st.bosses), earned: num(st.earned), runs: num(st.runs), endless: nums(st.endless) }, board: {},
+    };
+    if (obj(m.skin)) for (const k in m.skin) { const id = RETIRED_SKINS[m.skin[k]] || m.skin[k]; if (SKIN_BY_ID[id] && SKIN_BY_ID[id].char === k) out.skin[k] = id; }
+    if (obj(m.skins)) for (const k in m.skins) if (SKIN_BY_ID[k] && m.skins[k]) out.skins[k] = 1;
+    if (obj(m.board)) for (const k in m.board) if (Array.isArray(m.board[k])) {
+      out.board[k] = m.board[k].filter((r) => obj(r) && typeof r.v === 'number' && isFinite(r.v)).slice(0, 10)
+        .map((r) => (RETIRED_SKINS[r.skin] ? Object.assign({}, r, { skin: RETIRED_SKINS[r.skin] }) : r));
+    }
+    for (const k in m) if (!(k in out)) out[k] = m[k]; // 以后新加的字段原样保留
+    return out;
+  }
   function loadMeta() {
-    try { const s = localStorage.getItem(SAVE_KEY); if (s) { const o = JSON.parse(s); META = Object.assign(META, o); META.settings = Object.assign({ sound: true, numbers: true, shake: true }, o.settings || {}); } } catch (e) { /* 存储不可用时使用默认值 */ }
+    let o = null;
+    try { const s = localStorage.getItem(SAVE_KEY); if (s) o = JSON.parse(s); } catch (e) { /* 存储不可用或存档乱码时使用默认值 */ }
+    META = cleanMeta(o);
     for (const c of CHARS) if (c.cost === 0) META.chars[c.id] = 1;
-    META.stat = Object.assign({ bosses: 0, earned: 0, runs: 0, endless: {} }, META.stat || {}); META.stat.endless = META.stat.endless || {};
-    META.skin = META.skin || {}; META.skins = META.skins || {}; META.board = META.board || {}; if (typeof META.name !== 'string') META.name = '';
   }
   function saveMeta() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(META)); } catch (e) { /* 忽略 */ } }
 
@@ -68,7 +91,9 @@
       if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
       try {
         this.ac = new (window.AudioContext || window.webkitAudioContext)();
-        this.master = this.ac.createGain(); this.master.gain.value = 0.32; this.master.connect(this.ac.destination);
+        this.master = this.ac.createGain(); this.master.gain.value = 0.6; // 原来 0.32 太轻（峰值约 -20 dB），调大后由压限器兜住，混战时也不爆音
+        const lim = this.ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+        this.master.connect(lim); lim.connect(this.ac.destination);
         const len = this.ac.sampleRate * 0.6; this.noise = this.ac.createBuffer(1, len, this.ac.sampleRate);
         const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       } catch (e) { this.ac = null; }
@@ -1370,15 +1395,14 @@
         for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12 + S.t; glow(f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r, 10, '#ffffff', k * 0.7); }
       } else if (f.k === 'laser') {
         const fade = Math.min(1, f.life / 0.12) * Math.min(1, (f.max - f.life) / 0.06);
-        // 多束时射线变细、光晕变淡，避免满屏白光遮住敌人和弹幕
-        const beams = f.beams || 1; const multi = beams > 1;
+        const multi = f.beams > 1;
         const width = multi ? Math.min(f.w, 6) : f.w;
         ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(f.ang);
         if (multi) ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = (multi ? 0.14 : 0.35) * fade; ctx.fillStyle = f.color; ctx.fillRect(0, -f.w, f.len, f.w * 2);
         ctx.globalAlpha = (multi ? 0.5 : 0.8) * fade; ctx.fillRect(0, -width / 2, f.len, width);
         ctx.globalAlpha = (multi ? 0.65 : 1) * fade; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -width / 5, f.len, width / 2.5);
-        ctx.restore(); glow(P.x, P.y, width * 3, f.color, 0.8 * fade / beams);
+        ctx.restore(); glow(P.x, P.y, width * 3, f.color, 0.8 * fade / f.beams);
       } else if (f.k === 'bbeam') {
         const warm = f.max - f.life < f.warm; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.ang);
         if (warm) { ctx.globalAlpha = 0.35 + 0.3 * Math.sin(S.t * 30); ctx.fillStyle = f.color; ctx.fillRect(0, -2, f.len, 4); }
@@ -1760,7 +1784,7 @@
     }
     // 新解锁的皮肤
     const newSkins = [];
-    for (const k in SKINS) for (const sk of SKINS[k]) if (sk.req && !sk.req.cost && !META.skins[sk.id] && reqMet(sk, META, { fell: !win && !quit })) { META.skins[sk.id] = 1; newSkins.push(sk); }
+    for (const k in SKINS) for (const sk of SKINS[k]) if (sk.req && !sk.req.cost && !META.skins[sk.id] && reqMet(sk, META)) { META.skins[sk.id] = 1; newSkins.push(sk); }
     saveMeta();
     const entry = Object.assign({ v: score, mode: S.endless ? 'end' : 'std', map: S.map.id, win: !!win, clearT: win ? Math.round(S.clearT * 10) / 10 : 0 }, base);
     if (!quit || S.t >= 60) Online.submit(entry);
@@ -1775,14 +1799,7 @@
       if (win) rows.splice(1, 0, ['通关用时', fmtClear(S.clearT)]);
       if (win && fastRank) rows.splice(2, 0, ['最速排名', '第 ' + fastRank + ' 名']);
       $('#overStats').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
-      $('#overUnlock').innerHTML = newSkins.map((sk) => sk.egg
-        ? '<button class="unl egg" data-skin="' + sk.id + '" style="--c:' + TIER[sk.tier].color + '"><img alt="" src="' + heroPortrait(sk) + '"><span><span class="lbl">彩蛋外观解锁 · Claude 第一把也没打过</span><b>' + CHARS.find((c) => c.id === sk.char).name + ' · ' + sk.name + '</b><span class="go">换上，再来一局 ›</span></span></button>'
-        : '<div class="unl" style="--c:' + TIER[sk.tier].color + '"><img alt="" src="' + heroPortrait(sk) + '"><span><span class="lbl">新外观解锁</span><b>' + CHARS.find((c) => c.id === sk.char).name + ' · ' + sk.name + '</b></span></div>').join('');
-      $('#overUnlock').querySelectorAll('.unl.egg').forEach((el) => el.addEventListener('click', () => {
-        const sk = SKIN_BY_ID[el.dataset.skin]; AU.play('click');
-        S.charIdx = CHARS.findIndex((c) => c.id === sk.char); META.skin[sk.char] = sk.id; saveMeta();
-        hideModal('#mod-over'); startRun();
-      }));
+      $('#overUnlock').innerHTML = newSkins.map((sk) => '<div class="unl" style="--c:' + TIER[sk.tier].color + '"><img alt="" src="' + heroPortrait(sk) + '"><span><span class="lbl">新外观解锁</span><b>' + CHARS.find((c) => c.id === sk.char).name + ' · ' + sk.name + '</b></span></div>').join('');
       $('#overUnlock').hidden = !newSkins.length;
       $('#overName').value = META.name || '';
       const RW = { ember: 'ember', comet: 'comet', thunder: 'thunder', parry: 'parry' };
@@ -1852,9 +1869,8 @@
 
   // 角色 / 皮肤预览图
   const heroImg = {};
-  function heroPortrait(x, shadowOnly) {
+  function heroPortrait(x) {
     const sk = x.pal ? x : curSkin(x);
-    if (shadowOnly) return eggShadow(sk);
     if (heroImg[sk.id]) return heroImg[sk.id];
     const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
     const col = sk.aura || sk.pal.glow || sk.pal.main;
@@ -1862,16 +1878,6 @@
     const winged = sk.back === 'wings';
     drawHero(g, sk, winged ? 90 : 80, winged ? 106 : 100, 0.3, 1, false, winged ? 2.9 : 3.4);
     heroImg[sk.id] = c.toDataURL(); return heroImg[sk.id];
-  }
-  // 彩蛋外观没解锁时：只显示黑色剪影 + 问号
-  function eggShadow(sk) {
-    const key = sk.id + ':shadow'; if (heroImg[key]) return heroImg[key];
-    const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
-    drawHero(g, sk, 80, 100, 0.3, 1, false, 3.4, true);
-    g.globalCompositeOperation = 'source-in'; g.fillStyle = '#17121c'; g.fillRect(0, 0, 160, 160);
-    g.globalCompositeOperation = 'source-over'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(255,211,107,0.85)'; g.fillText('?', 80, 76);
-    heroImg[key] = c.toDataURL(); return heroImg[key];
   }
   function skinOwned(sk) { return !sk.req || !!META.skins[sk.id]; }
   function curSkin(ch) { const sk = SKIN_BY_ID[META.skin[ch.id]]; return sk && sk.char === ch.id && skinOwned(sk) ? sk : SKINS[ch.id][0]; }
@@ -1886,7 +1892,6 @@
     g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
     const sk = S.previewSkin || curSkin(CHARS[S.charIdx]);
     prev.t += dt;
-    if (sk.egg && !skinOwned(sk)) { prev.parts.length = 0; const im = prev.egg || (prev.egg = new Image()); if (im.src !== heroPortrait(sk, true)) im.src = heroPortrait(sk, true); const z = Math.min(w, h) * 0.9; if (im.complete) g.drawImage(im, (w - z) / 2, (h - z) / 2, z, z); return; }
     const col = sk.aura || sk.pal.glow;
     const gr = g.createRadialGradient(w / 2, h * 0.62, 4, w / 2, h * 0.62, w * 0.55); gr.addColorStop(0, rgba(col, 0.25)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const winged = sk.back === 'wings'; const sc = Math.min(w, h * 0.9) / (winged ? 54 : 46), cx = w / 2 + (winged ? 7 * sc : 0), cy = h * (winged ? 0.64 : 0.6);
@@ -1947,11 +1952,11 @@
     S.previewSkin = null;
     $('#skinList').innerHTML = list.map((sk) => {
       const have = skinOwned(sk); const tier = TIER[sk.tier];
-      return '<button class="skin' + (sk === cur ? ' sel' : '') + (have ? '' : ' locked') + (sk.egg ? ' egg' : '') + '" data-id="' + sk.id + '" style="--c:' + tier.color + '" title="' + (sk.egg && !have ? reqText(sk.req) : sk.desc) + '">' +
-        '<img alt="" src="' + heroPortrait(sk, sk.egg && !have) + '"><span class="sn">' + sk.name + '</span><span class="st">' + (sk.egg ? '彩蛋' : tier.name) + '</span>' +
+      return '<button class="skin' + (sk === cur ? ' sel' : '') + (have ? '' : ' locked') + '" data-id="' + sk.id + '" style="--c:' + tier.color + '" title="' + sk.desc + '">' +
+        '<img alt="" src="' + heroPortrait(sk) + '"><span class="sn">' + sk.name + '</span><span class="st">' + tier.name + '</span>' +
         (have ? '' : '<span class="sreq">' + (sk.req.cost ? '◎ ' + sk.req.cost : reqText(sk.req)) + '</span>') + '</button>';
     }).join('');
-    const info = (sk) => { const have = skinOwned(sk); $('#skinInfo').innerHTML = '<b style="color:' + TIER[sk.tier].color + '">' + sk.name + '</b> <span class="muted">· ' + (sk.egg ? '彩蛋' : TIER[sk.tier].name) + '</span><br>' + (sk.egg && !have ? '？？？' : sk.desc) + (have ? '' : '<br><span class="sreq2">' + (sk.req.cost ? '花费 ' + sk.req.cost + ' 金币购买' : sk.egg ? '暗示：' + reqText(sk.req) + '……' : '解锁条件：' + reqText(sk.req)) + '</span>') + (owned ? '' : '<br><span class="sreq2">需先解锁该角色</span>'); };
+    const info = (sk) => { const have = skinOwned(sk); $('#skinInfo').innerHTML = '<b style="color:' + TIER[sk.tier].color + '">' + sk.name + '</b> <span class="muted">· ' + TIER[sk.tier].name + '</span><br>' + sk.desc + (have ? '' : '<br><span class="sreq2">' + (sk.req.cost ? '花费 ' + sk.req.cost + ' 金币购买' : '解锁条件：' + reqText(sk.req)) + '</span>') + (owned ? '' : '<br><span class="sreq2">需先解锁该角色</span>'); };
     info(cur);
     $('#skinList').querySelectorAll('.skin').forEach((el) => {
       const sk = SKIN_BY_ID[el.dataset.id];
@@ -2062,7 +2067,6 @@
   };
 
   // ---------- 启动 ----------
-  window.HEROES.gameState = () => (S.scene === 'game' && P ? { t: S.t, kills: P.kills, lv: P.lv, hp: P.hp, maxHp: P.maxHp, hurt: P.hurtT > 0, boss: !!S.boss, evo: P.weapons.filter((w) => w.evo).length, over: S.over } : null);
   loadMeta(); resize(); syncSettings(); toMenu(); Online.init();
   if (location.hash === '#debug') window.__EV = { S, get P() { return P; }, get enemies() { return enemies; }, get ebullets() { return ebullets; }, eShoot, startPattern, genChoices, applyChoice, openChest, openLevelUp, choiceInfo, addXp, META: () => META, spawnBoss, endGame, startRun };
   requestAnimationFrame((t) => { last = t; frame(t); });

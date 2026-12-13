@@ -102,9 +102,6 @@ window.HEROES = (() => {
     { name: '史诗', color: '#c58bff' },
     { name: '传说', color: '#ffd36b' },
   ];
-  // 彩蛋外观「小克」：宣传片里的小克（Claude Code 官方像素形象）。被打趴一次（余烬熄灭）解锁——Claude 第一把也没打过。绘制交给 xk-hero.js
-  SKINS.pyro.push({ id: 'pyro_xiaoke', name: '小克', desc: '彩蛋：从终端里跑出来的小家伙，守着一团余烬打了一整夜。', tier: 3, req: { fell: 1 }, egg: true, xiaoke: true, body: 'robe', head: 'hood', prop: 'staff', back: 'none',
-    pal: P({ main: '#D77757', dark: '#8a4a33', body: '#D77757', trim: '#ffd36b', metal: '#ffd36b', glow: '#ffb347' }) });
   const BYID = {}; for (const k in SKINS) for (const s of SKINS[k]) { s.char = k; BYID[s.id] = s; }
 
   // ---------- 绘制工具 ----------
@@ -694,7 +691,6 @@ window.HEROES = (() => {
   function resolve(x) { if (!x) return SKINS.knight[0]; if (x.pal) return x; return BYID[x.skin] || SKINS[x.id][0]; }
   function drawHero(g, skin, x, y, t, face, moving, scale, plain) {
     const sk = resolve(skin), p = sk.pal;
-    if (sk.xiaoke && window.XK_HERO && window.XK_HERO(g, sk, x, y, t, face, moving, scale, plain)) return; // 彩蛋外观：小克
     const s = scale || 1;
     const ph = t * 12;
     const bob = moving ? Math.abs(Math.sin(ph)) * 1.8 : Math.sin(t * 3) * 0.7;
@@ -763,10 +759,9 @@ window.HEROES = (() => {
     if (r.bosses) return '累计击败 ' + r.bosses + ' 名首领';
     if (r.wonAll) return '通关全部三张地图';
     if (r.earned) return '累计获得 ' + r.earned + ' 金币';
-    if (r.fell) return 'Claude 第一把也没打过';
     return '';
   }
-  function reqMet(sk, M, run) { // run：本局结果（结算时传入），{ fell: 真被打死、不是撤离 }
+  function reqMet(sk, M) {
     const r = sk.req; if (!r) return true; if (r.cost) return false;
     const st = M.stat || {}; const en = st.endless || {};
     const anyWin = (map) => Object.keys(M.wins || {}).some((k) => k.split(':')[0] === map);
@@ -777,7 +772,6 @@ window.HEROES = (() => {
     if (r.bosses) return (st.bosses || 0) >= r.bosses;
     if (r.wonAll) return ['forest', 'lava', 'ice'].every(anyWin);
     if (r.earned) return (st.earned || 0) >= r.earned;
-    if (r.fell) return !!(run && run.fell); // 彩蛋「小克」：被打趴一次（余烬熄灭 / 长夜吞没）就解锁，不新增存档字段
     return false;
   }
 

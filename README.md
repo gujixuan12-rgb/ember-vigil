@@ -28,8 +28,10 @@
 | 选择守夜人（传说外观） | 战斗高潮：进化武器满屏 |
 |---|---|
 | <img src="docs/select.jpg" alt="选角界面"> | <img src="docs/battle.jpg" alt="后期战斗"> |
-| **无尽模式首领：时之审判者** | **彩蛋外观「小克」** |
-| <img src="docs/boss.jpg" alt="深渊之主·时之审判者"> | <img src="docs/xiaoke.png" alt="彩蛋外观小克"> |
+
+**无尽模式首领：时之审判者**
+
+<img src="docs/boss.jpg" alt="深渊之主·时之审判者" width="49%">
 
 ## 怎么玩
 
@@ -44,14 +46,13 @@
 | | |
 |---|---|
 | **8 名守夜人** | 铁誓骑士罗兰、风行游侠希尔、焚火术士伊格、雷鸣祭司卡珊、晨光圣骑奥伦、影刃刺客夜鸦、霜语者薇拉、疯狂炼金师默克。每人有专属初始武器和属性。 |
-| **32 套外观 + 1 个彩蛋** | 每名角色 4 套：原装 / 精制 / 史诗 / 传说。传说外观带羽翼、法阵、日轮、星座、雷弧等专属粒子特效。 |
+| **32 套外观** | 每名角色 4 套：原装 / 精制 / 史诗 / 传说。传说外观带羽翼、法阵、日轮、星座、雷弧等专属粒子特效。 |
 | **11 种武器，全部可进化** | 守护旋刃 → 千刃轮回、连锁闪电 → 雷神之怒、棱镜射线 → 审判之光、天陨星 → 星落之夜…… |
 | **13 种被动 + 13 种遗物** | 构筑成型后出「超越」（武器无限强化）和遗物：彗星坠、雷霆刻印、处刑者、时之砂、双生回响、不屈意志…… |
 | **弹幕格挡** | 旋刃、战斧、冰环、圣域能挡子弹；护甲提供身体格挡。 |
 | **3 张地图 × 3 名首领** | 幽影林地（迷雾）、熔岩荒原（熔岩喷发会烧到敌人）、冰封废墟（暴风雪让所有单位变慢）。 |
 | **无尽模式** | 诅咒层层加深；8 种「夜之异变」（血月、迷雾、陨星雨、弹幕之夜、分裂之夜、黄金时刻……）；5 种精英词缀；诅咒加深时裂隙转移，地形和天灾整体换图。 |
 | **深渊之主** | 无尽专属的 4 位首领：时之审判者（停滞时间、钟针横扫）、深渊之眼（追踪凝视、地底触手）、万刃君主、虚空吞噬者（黑洞牵引），共 13 种专属招式，第二轮起觉醒。 |
-| **彩蛋「小克」** | 被打趴一次就能解锁的神秘外观。它会在连杀时笑出眼睛、头顶冒火星，挨打时 `> <`，倒下时 `× ×`。致敬 Claude Code 的像素吉祥物（形象版权见[许可](#许可)）。 |
 
 ## 技术亮点
 
@@ -96,9 +97,8 @@ node tests/smoke.js ./smoke-shots
 | `data.js` | 角色、武器、被动、遗物、敌人、首领、地图、商店数值 |
 | `gfx.js` | 程序化美术：敌人、首领、地形精灵 |
 | `abyss.js` | 无尽模式的 4 位深渊之主：数据、造型、实时动画层 |
-| `heroes.js` | 32 套角色外观和彩蛋外观的数据、角色绘制器、外观粒子特效、解锁条件 |
-| `xiaoke.js` / `poses.js` | 彩蛋角色「小克」的像素绘制库和表情动作库 |
-| `xk-hero.js` | 「小克」在战斗里的表情和动作逻辑 |
+| `heroes.js` | 32 套角色外观的数据、角色绘制器、外观粒子特效、解锁条件 |
+| `fonts/` | 界面字体（开源 OFL 字体的子集，许可证在同目录） |
 | `engine.js` | 游戏循环、战斗、AI、特效、音效、界面、积分与本机排行榜 |
 | `tools/bundle.mjs` | 单文件打包脚本 |
 | `tests/smoke.js` | Playwright 冒烟测试 |
@@ -108,8 +108,7 @@ node tests/smoke.js ./smoke-shots
 ## 许可
 
 - **代码**：[MIT](LICENSE) © gujixuan12-rgb。
-- **例外：彩蛋角色「小克」**（`xiaoke.js`、`poses.js`、`xk-hero.js` 绘制的形象）是 **Anthropic** 的 Claude Code 官方像素形象（Clawd），版权和商标归 Anthropic 所有，**不在本仓库的 MIT 授权范围内**。这里属于粉丝向同人致敬，与 Anthropic 无官方关联。二次分发或商用时请移除该外观，详见 [NOTICE.md](NOTICE.md)。
-- **字体**：ZCOOL QingKe HuangYou、Noto Sans SC、Chakra Petch，均通过 Google Fonts 在线加载（SIL OFL 1.1），仓库不包含字体文件。
+- **字体**：ZCOOL QingKe HuangYou、Noto Sans SC、Chakra Petch 的子集，放在 `fonts/`（SIL OFL 1.1，许可证在同目录），不再连 Google Fonts，详见 [NOTICE.md](NOTICE.md)。
 - **美术和音效**：全部是代码实时生成的，没有使用第三方素材。
 
 ---
@@ -122,14 +121,13 @@ node tests/smoke.js ./smoke-shots
 - **11 weapons, all evolvable**, plus 13 passives, 13 late-game relics and "Limit Break" infinite upgrades.
 - **Bullet parry**: blades, axes, frost rings and holy ground block enemy projectiles.
 - **3 maps × 3 bosses**, plus an **Endless mode**: stacking curses, 8 "night mutations", elite affixes, biome rifts and 4 endless-only **Abyss Lords** with 13 unique attack patterns.
-- **Easter egg**: lose once to unlock a secret skin, a tribute to the Claude Code pixel mascot. That character belongs to Anthropic and is excluded from the MIT license (see [NOTICE.md](NOTICE.md)).
 - **Tech**: spatial hashing, cached glow sprites, gem merging, hitstop and screen shake, a boss-pattern state machine with telegraphs, a one-command single-file bundler (`node tools/bundle.mjs`), and a Playwright smoke test driven by `#debug` hooks.
 
 **Play:** [GitHub Pages](https://gujixuan12-rgb.github.io/ember-vigil/) · [Official version with global leaderboard](https://nuomii.top/games/ember-vigil/)
 
 **Run locally:** `python3 -m http.server 8000`, then open http://localhost:8000. You can also just open `index.html` directly.
 
-**License:** code is MIT © gujixuan12-rgb. The "Xiaoke" (Clawd) character is © Anthropic and not covered. Fonts are SIL OFL via Google Fonts.
+**License:** code is MIT © gujixuan12-rgb. Bundled font subsets in `fonts/` are SIL OFL 1.1 (see [NOTICE.md](NOTICE.md)).
 
 ---
 

@@ -14,6 +14,8 @@ html = html.replace(/<script src="([\w.-]+\.js)"><\/script>/g, (_, file) => {
   const code = readFileSync(join(root, file), 'utf8').replace(/<\/script/gi, '<\\/script');
   return `<script>/* ${file} */\n${code}\n</script>`;
 });
+// 本地字体 fonts/*.woff2 转成 data: 内联，双击打开的单文件也有原设计的字体
+html = html.replace(/url\((['"]?)(fonts\/[\w.-]+\.woff2)\1\)/g, (_, q, file) => `url('data:font/woff2;base64,${readFileSync(join(root, file)).toString('base64')}')`);
 mkdirSync(join(root, 'dist'), { recursive: true });
 const out = join(root, 'dist', 'ember-vigil.html');
 writeFileSync(out, html);
